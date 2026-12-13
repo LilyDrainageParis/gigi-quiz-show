@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Gigi Quiz Show</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#190b19;color:#fff0db;font-family:Arial,sans-serif}
+main{max-width:480px;min-height:100vh;margin:auto;padding:20px;text-align:center;background:radial-gradient(ellipse at top,#913d61,#380e29 55%,#190b19)}
+h1{font-family:Georgia,serif;color:#f4d49b;font-size:42px;line-height:1;margin:15px 0}
+small{color:#eac18a;letter-spacing:2px}
+button{width:100%;padding:15px;margin:6px 0;border:1px solid #c69a62;border-radius:12px;background:#68213f;color:white;font-size:17px;cursor:pointer}
+button:disabled{opacity:1}
+.gold{background:linear-gradient(120deg,#bc8d4e,#f9dfab,#b98a4e);color:#391529;font-weight:bold}
+.question{background:#fff0d9;color:#391529;border:3px double #c69a62;border-radius:15px;padding:22px;font-size:23px;margin:18px 0}
+.clock{font-size:38px;font-weight:bold;color:#f4d49b;margin:10px}
+.track{height:8px;background:#ffffff25;border-radius:8px;overflow:hidden}
+#bar{height:100%;background:#e8bc78;transition:width .2s}
+.rank{display:flex;justify-content:space-between;padding:9px;border-bottom:1px solid #ffffff22}
+.lights{height:9px;margin:20px 0;background:radial-gradient(circle,#fff6cf 1px,#e6b15e 3px,transparent 4px) 0 0/18px 9px}
+.confetti{position:fixed;top:-20px;width:8px;height:12px;pointer-events:none;animation:fall 3s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:0}}
+.podium{display:flex;align-items:end;gap:6px;margin:30px 0}
+.step{flex:1;background:linear-gradient(#c69a62,#69452b);border:1px solid #f4d49b;border-radius:8px;padding:10px 3px;font-size:13px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<small>LIVE FROM NEW YORK</small>
+<div style="font-size:35px;color:#f4d49b">♛</div>
+<h1>THE GIGI<br>QUIZ SHOW</h1>
+<div class="lights"></div>
+<div id="screen"></div>
+<div class="lights"></div>
+<small>GIGI MONROE • LIVE TRIVIA</small>
+</main>
+<script>
+const Q=[
+["Quelle est la capitale du Canada ?",["Toronto","Ottawa","Montreal","Vancouver"],1],
+["Combien de coeurs possède une pieuvre ?",["1","2","3","4"],2],
+["Qui a peint Guernica ?",["Monet","Dali","Picasso","Matisse"],2],
+["Quelle planète est la plus proche du Soleil ?",["Mars","Venus","Mercure","Terre"],2],
+["Quel est le symbole chimique de l'or ?",["Au","Ag","Fe","O"],0],
+["Dans quelle ville se trouve Central Park ?",["Paris","Chicago","Londres","New York"],3],
+["Combien de touches possède un piano standard ?",["66","76","88","96"],2],
+["Qui a écrit Les Misérables ?",["Zola","Hugo","Camus","Balzac"],1],
+["Quel est le plus grand océan ?",["Indien","Atlantique","Pacifique","Arctique"],2],
+["Quel organe produit l'insuline ?",["Foie","Pancreas","Rein","Poumon"],1],
+["Quelle est la capitale de la Norvège ?",["Oslo","Helsinki","Stockholm","Bergen"],0],
+["Combien de côtés possède un octogone ?",["6","7","8","9"],2],
+["Quelle est la monnaie du Japon ?",["Yuan","Won","Yen","Euro"],2],
+["Qui a écrit Le Petit Prince ?",["Verne","Saint-Exupery","Hugo","Colette"],1],
+["Quelle planète possède la Grande Tache rouge ?",["Saturne","Jupiter","Mars","Neptune"],1],
+["Quel est le plus petit nombre premier ?",["0","1","2","3"],2],
+["Dans quel pays se trouve le Machu Picchu ?",["Mexique","Perou","Chili","Bresil"],1],
+["Quel gaz est majoritaire dans l'air ?",["Oxygene","Azote","Hydrogene","Helium"],1],
+["Quelle est la capitale de l'Islande ?",["Oslo","Dublin","Reykjavik","Helsinki"],2],
+["Quel pays a inventé le papier ?",["Egypte","Chine","Grece","Inde"],1]
+];
+const s=document.getElementById("screen");
+const names=["Milou","QuizQueen","Manhattan","MissParis","Brooklyn"];
+let audio,scores,order,index,round,t,answer,phase,timer,next;
+function clearTimers(){
+clearInterval(timer);
+clearTimeout(next);
+}
+function sound(f,d=.15,delay=0,volume=.07){
+if(!audio)return;
+try{
+const o=audio.createOscillator();
+const g=audio.createGain();
+const now=audio.currentTime+delay;
+o.frequency.value=f;
+g.gain.setValueAtTime(volume,now);
+g.gain.exponentialRampToValueAtTime(.001,now+d);
+o.connect(g);
+g.connect(audio.destination);
+o.start(now);
+o.stop(now+d);
+}catch(e){}
+}
+function jingle(){
+[523,659,784,1047].forEach((f,i)=>sound(f,.35,i*.13));
+}
+function applause(){
+if(!audio)return;
+try{
+const b=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);
+const d=b.getChannelData(0);
+for(let i=0;i<d.length;i++){
+let x=i/audio.sampleRate;
+d[i]=(Math.random()*2-1)*Math.pow(Math.max(0,Math.sin(x*110)),5)*(1-x/2)*.2;
+}
+const n=audio.createBufferSource();
+n.buffer=b;
+n.connect(audio.destination);
+n.start();
+}catch(e){}
+}
+function confetti(){
+for(let i=0;i<60;i++){
+const e=document.createElement("i");
+e.className="confetti";
+e.style.left=Math.random()*100+"%";
+e.style.background=["#f5d28f","#e99aba","#fff2db","#b85c8a"][i%4];
+e.style.animationDelay=Math.random()*.5+"s";
+document.body.appendChild(e);
+setTimeout(()=>e.remove(),3600);
+}
+}
+function shuffle(){
+order=Q.map((_,i)=>i);
+for(let i=order.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[order[i],order[j]]=[order[j],order[i]];
+}
+}
+function ranking(){
+return Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+}
+function home(){
+clearTimers();
+phase="home";
+s.innerHTML='<h2>Ready to play?</h2><p>10 questions par manche</p><p>15 secondes pour répondre</p><p>2 points par bonne réponse</p><div style="font-size:60px;margin:30px">🏆</div><button class="gold" onclick="start()">LANCER LE SHOW</button><p>Mode simulation - joueurs virtuels</p>';
+}
+function start(){
+try{
+audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+audio.resume();
+}catch(e){}
+scores=Object.fromEntries(names.map(n=>[n,0]));
+index=0;
+round=1;
+shuffle();
+jingle();
+show();
+}
+function show(){
+clearTimers();
+phase="question";
+t=15;
+answer=-1;
+render();
+const end=Date.now()+15000;
+timer=setInterval(()=>{
+const r=Math.max(0,Math.ceil((end-Date.now())/1000));
+if(r!==t){
+t=r;
+document.getElementById("clock").textContent="00:"+String(t).padStart(2,"0");
+document.getElementById("bar").style.width=t/15*100+"%";
+if(t>3)sound(180,.09,0,.025);
+else if(t>0)sound(880);
+if(t===0)reveal();
+}
+},100);
+}
+function render(){
+const q=Q[order[index%Q.length]];
+const re=phase==="reveal";
+s.innerHTML='<small>MANCHE '+round+' - QUESTION '+(index%10+1)+'/10</small><div class="clock" id="clock">00:'+String(t).padStart(2,"0")+'</div><div class="track"><div id="bar" style="width:'+t/15*100+'%"></div></div><div class="question">'+q[0]+'</div>';
+q[1].forEach((x,i)=>{
+let color=re&&i===q[2]?"#24674b":re&&i===answer?"#a32b43":i===answer?"#936040":"#68213f";
+s.innerHTML+='<button style="text-align:left;background:'+color+'" onclick="vote('+i+')" '+(answer!==-1||re?"disabled":"")+'>'+["A","B","C","D"][i]+' &nbsp; '+x+'</button>';
+});
+s.innerHTML+='<p>'+(re?(answer===q[2]?"Bravo ! +2 points":"Bonne réponse : "+q[1][q[2]]):answer===-1?"VOTE A, B, C OU D":"Vote enregistré !")+'</p><small>CLASSEMENT TOP 3</small>';
+ranking().slice(0,3).forEach((p,i)=>{
+s.innerHTML+='<div class="rank"><span>'+["🥇","🥈","🥉"][i]+' '+p[0]+'</span><b>'+p[1]+' pts</b></div>';
+});
+s.innerHTML+='<button onclick="home()">Arrêter la partie</button>';
+}
+function vote(i){
+if(phase!=="question"||answer!==-1)return;
+answer=i;
+sound(600);
+render();
+}
+function reveal(){
+if(phase!=="question")return;
+clearTimers();
+phase="reveal";
+const q=Q[order[index%Q.length]];
+if(answer===q[2]){
+scores.Milou+=2;
+jingle();
+confetti();
+}else{
+sound(220,.3);
+sound(160,.3,.2);
+}
+names.slice(1).forEach(n=>{
+if(Math.random()<.58)scores[n]+=2;
+});
+render();
+next=setTimeout(()=>{
+index++;
+if(index%10===0)podium();
+else show();
+},8000);
+}
+function podium(){
+clearTimers();
+phase="podium";
+const r=ranking();
+jingle();
+applause();
+confetti();
+s.innerHTML='<h2>🏆 THE WINNERS</h2><p>Podium de la manche '+round+'</p><div class="podium">'+[1,0,2].map((j,i)=>'<div class="step" style="height:'+ [120,175,95][i]+'px">'+["🥈","👑","🥉"][i]+'<p>'+r[j][0]+'</p><b>'+r[j][1]+' pts</b></div>').join("")+'</div><button class="gold" onclick="advance()">MANCHE SUIVANTE</button><button onclick="home()">Terminer</button><p>Reprise automatique dans 10 secondes.</p>';
+next=setTimeout(advance,10000);
+}
+function advance(){
+if(phase!=="podium")return;
+clearTimers();
+round++;
+if(index%Q.length===0)shuffle();
+show();
+}
+home();
+</script>
+</body>
+</html>
